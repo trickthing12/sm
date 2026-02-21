@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Soul-Like Combat Simulator</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-color: #1e1e1e;
+            --text-color: #e0e0e0;
+            --accent-color: #d4af37; /* Soul Gold */
+            --hp-color: #b91c1c;
+            --stamina-color: #15803d;
+            --border-color: #444;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1, h2, h3 { color: var(--accent-color); margin-bottom: 10px; }
+        
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            width: 100%;
+            max-width: 1400px;
+            justify-content: center;
+        }
+
+        .panel {
+            background-color: var(--panel-color);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 8px;
+            flex: 1;
+            min-width: 350px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+        }
+
+        .input-group {
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        label { font-size: 0.9em; color: #aaa; }
+        
+        input, select {
+            background-color: #333;
+            border: 1px solid #555;
+            color: white;
+            padding: 5px;
+            border-radius: 4px;
+            width: 120px;
+            text-align: right;
+        }
+        
+        input[type="text"] { text-align: left; }
+
+        .skill-container {
+            margin-top: 15px;
+            border-top: 1px solid #444;
+            padding-top: 10px;
+        }
+
+        .skill-slot {
+            background: #252525;
+            padding: 10px;
+            margin-bottom: 5px;
+            border-left: 3px solid var(--accent-color);
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: 0.2s;
+            margin-top: 10px;
+        }
+
+        button:hover { filter: brightness(1.2); }
+        button.secondary { background-color: #555; color: white; }
+        button.remove { background-color: #8b0000; color: white; padding: 2px 8px; font-size: 0.8em; }
+
+        /* Simulation Area */
+        .battle-arena {
+            width: 100%;
+            max-width: 1400px;
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .status-bars {
+            display: flex;
+            gap: 20px;
+        }
+
+        .bar-container {
+            flex: 1;
+            background: #333;
+            height: 25px;
+            position: relative;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #555;
+        }
+
+        .bar-fill { height: 100%; transition: width 0.3s; }
+        .hp-fill { background-color: var(--hp-color); }
+        .stamina-fill { background-color: var(--stamina-color); }
+        
+        .bar-text {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.8em;
+            text-shadow: 1px 1px 2px black;
+            z-index: 1;
+        }
+
+        #log-window {
+            height: 300px;
+            overflow-y: auto;
+            background: #000;
+            border: 1px solid var(--accent-color);
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .log-entry { margin-bottom: 5px; border-bottom: 1px solid #222; padding-bottom: 2px; }
+        .log-turn { color: var(--accent-color); font-weight: bold; margin-top: 10px; }
+        .log-dmg { color: #ff6b6b; }
+        .log-heal { color: #4ecdc4; }
+        .log-crit { color: #ffe66d; font-weight: bold; }
+        .log-miss { color: #888; font-style: italic; }
+
+        .element-config {
+            width: 100%;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Soul-Like Combat Simulator</h1>
+
+    <div class="panel element-config">
+        <h3>⚔️ 속성 상성 설정 (Global)</h3>
+        <p style="font-size: 0.8em; color: #aaa;">형식: 공격자 속성 > 방어자 속성 (콤마로 구분). 예: "불"은 "풀,얼음"에 강함.</p>
+        <div id="element-matrix">
+            </div>
+        <button class="secondary" onclick="addElementRule()">+ 속성 규칙 추가</button>
+    </div>
+
+    <div class="container">
+        <div class="panel" id="player-panel">
+            <h2>🛡️ Player Stats</h2>
+            <div class="input-group"><label>최대 체력 (HP)</label><input type="number" id="p-hp" value="1000"></div>
+            <div class="input-group"><label>기본 공격력</label><input type="number" id="p-atk" value="100"></div>
+            <div class="input-group"><label>방어력</label><input type="number" id="p-def" value="30"></div>
+            <div class="input-group"><label>스테미나</label><input type="number" id="p-stamina" value="150"></div>
+            <hr>
+            <div class="input-group"><label>치명타 확률 (%)</label><input type="number" id="p-crit-rate" value="20"></div>
+            <div class="input-group"><label>치명타 데미지 (배율)</label><input type="number" id="p-crit-dmg" value="1.5" step="0.1"></div>
+            <hr>
+            <div class="input-group"><label>일반공격 적중률 (%)</label><input type="number" id="p-hit-rate" value="95"></div>
+            <div class="input-group"><label>스킬 적중률 (%)</label><input type="number" id="p-skill-hit-rate" value="90"></div>
+            <div class="input-group"><label>회피율 (%)</label><input type="number" id="p-dodge" value="15"></div>
+            <hr>
+            <div class="input-group"><label>속성 (텍스트)</label><input type="text" id="p-element" value="불"></div>
+            <div class="input-group"><label>상성 추가 피해량 (%)</label><input type="number" id="p-ele-bonus" value="30"></div>
+            <div class="input-group"><label>상성 피해 경감 (%)</label><input type="number" id="p-ele-resist" value="20"></div>
+            
+            <div class="skill-container" id="p-skills">
+                <h3>Player Skills</h3>
+                </div>
+            <button class="secondary" onclick="addSkillSlot('p')">+ 스킬 추가</button>
+        </div>
+
+        <div class="panel" id="boss-panel">
+            <h2>☠️ Boss Stats</h2>
+            <div class="input-group"><label>최대 체력 (HP)</label><input type="number" id="b-hp" value="5000"></div>
+            <div class="input-group"><label>기본 공격력</label><input type="number" id="b-atk" value="250"></div>
+            <div class="input-group"><label>방어력</label><input type="number" id="b-def" value="50"></div>
+            <hr>
+            <div class="input-group"><label>치명타 확률 (%)</label><input type="number" id="b-crit-rate" value="10"></div>
+            <div class="input-group"><label>치명타 데미지 (배율)</label><input type="number" id="b-crit-dmg" value="2.0" step="0.1"></div>
+            <hr>
+            <div class="input-group"><label>일반공격 적중률 (%)</label><input type="number" id="b-hit-rate" value="90"></div>
+            <div class="input-group"><label>스킬 적중률 (%)</label><input type="number" id="b-skill-hit-rate" value="85"></div>
+            <div class="input-group"><label>회피율 (%)</label><input type="number" id="b-dodge" value="5"></div>
+            <hr>
+            <div class="input-group"><label>속성 (텍스트)</label><input type="text" id="b-element" value="풀"></div>
+            <div class="input-group"><label>상성 추가 피해량 (%)</label><input type="number" id="b-ele-bonus" value="50"></div>
+            <div class="input-group"><label>상성 피해 경감 (%)</label><input type="number" id="b-ele-resist" value="10"></div>
+
+            <div class="skill-container" id="b-skills">
+                <h3>Boss Skills</h3>
+                </div>
+            <button class="secondary" onclick="addSkillSlot('b')">+ 스킬 추가</button>
+        </div>
+    </div>
+
+    <div style="margin: 20px;">
+        <button onclick="startSimulation()" style="font-size: 1.2em; padding: 15px 40px;">BATTLE START</button>
+        <button class="secondary" onclick="resetBattle()">RESET</button>
+    </div>
+
+    <div class="battle-arena">
+        <div class="status-bars">
+            <div style="flex:1">
+                <div>PLAYER HP</div>
+                <div class="bar-container"><div class="bar-fill hp-fill" id="disp-p-hp" style="width: 100%;"></div><div class="bar-text" id="text-p-hp">1000/1000</div></div>
+                <div>PLAYER STAMINA</div>
+                <div class="bar-container"><div class="bar-fill stamina-fill" id="disp-p-st" style="width: 100%;"></div><div class="bar-text" id="text-p-st">150/150</div></div>
+            </div>
+            <div style="flex:1">
+                <div>BOSS HP</div>
+                <div class="bar-container"><div class="bar-fill hp-fill" id="disp-b-hp" style="width: 100%;"></div><div class="bar-text" id="text-p-hp">5000/5000</div></div>
+            </div>
+        </div>
+        <div id="log-window">
+            <div class="log-entry">설정을 완료하고 Battle Start를 누르세요.</div>
+        </div>
+    </div>
+
+    <script>
+        // --- 데이터 구조 및 초기화 ---
+        
+        // 6. 속성 정의 (유저 정의)
+        let elementRules = [
+            { attacker: '불', defender: '풀' },
+            { attacker: '물', defender: '불' },
+            { attacker: '풀', defender: '물' }
+        ];
+
+        function renderElementRules() {
+            const container = document.getElementById('element-matrix');
+            container.innerHTML = '';
+            elementRules.forEach((rule, index) => {
+                const div = document.createElement('div');
+                div.className = 'input-group';
+                div.style.justifyContent = 'flex-start';
+                div.style.gap = '10px';
+                div.innerHTML = `
+                    <input type="text" value="${rule.attacker}" onchange="updateRule(${index}, 'attacker', this.value)" placeholder="공격속성">
+                    <span>Is Strong Against ➤</span>
+                    <input type="text" value="${rule.defender}" onchange="updateRule(${index}, 'defender', this.value)" placeholder="방어속성(약점)">
+                    <button class="remove" onclick="removeRule(${index})">X</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function addElementRule() {
+            elementRules.push({ attacker: '', defender: '' });
+            renderElementRules();
+        }
+        function removeRule(index) {
+            elementRules.splice(index, 1);
+            renderElementRules();
+        }
+        function updateRule(index, field, value) {
+            elementRules[index][field] = value;
+        }
+
+        // 3. 스킬 슬롯 시스템
+        let skillCounts = { p: 0, b: 0 };
+
+        function addSkillSlot(target) {
+            skillCounts[target]++;
+            const container = document.getElementById(target + '-skills');
+            const div = document.createElement('div');
+            div.className = 'skill-slot';
+            div.id = `skill-${target}-${skillCounts[target]}`;
+            
+            // Player 스킬에는 스테미나 소모 추가
+            const staminaInput = target === 'p' ? 
+                `<div class="input-group"><label>스테미나 소모</label><input type="number" class="s-cost" value="30"></div>` : '';
+
+            div.innerHTML = `
+                <div style="display:flex; justify-content:space-between;">
+                    <strong>Skill ${skillCounts[target]}</strong>
+                    <button class="remove" onclick="this.parentElement.parentElement.remove()">삭제</button>
+                </div>
+                <div class="input-group"><label>스킬 이름</label><input type="text" class="s-name" value="강공격"></div>
+                <div class="input-group"><label>스킬 계수 (공격력%)</label><input type="number" class="s-dmg" value="150"></div>
+                <div class="input-group"><label>쿨다운 (턴)</label><input type="number" class="s-cd" value="3"></div>
+                ${staminaInput}
+            `;
+            container.appendChild(div);
+        }
+
+        // 초기 스킬 세팅
+        window.onload = function() {
+            renderElementRules();
+            addSkillSlot('p'); // 플레이어 기본 스킬
+            addSkillSlot('b'); // 보스 기본 스킬
+        };
+
+        // --- 시뮬레이션 로직 ---
+
+        let battleActive = false;
+        let turnCount = 0;
+        let battleTimer = null;
+
+        // 엔티티 클래스
+        class Fighter {
+            constructor(type) {
+                this.type = type; // 'p' or 'b'
+                this.hp = parseFloat(document.getElementById(`${type}-hp`).value);
+                this.maxHp = this.hp;
+                this.atk = parseFloat(document.getElementById(`${type}-atk`).value);
+                this.def = parseFloat(document.getElementById(`${type}-def`).value);
+                this.critRate = parseFloat(document.getElementById(`${type}-crit-rate`).value);
+                this.critDmg = parseFloat(document.getElementById(`${type}-crit-dmg`).value);
+                this.hitRate = parseFloat(document.getElementById(`${type}-hit-rate`).value);
+                this.skillHitRate = parseFloat(document.getElementById(`${type}-skill-hit-rate`).value);
+                this.dodge = parseFloat(document.getElementById(`${type}-dodge`).value);
+                this.element = document.getElementById(`${type}-element`).value;
+                this.eleBonus = parseFloat(document.getElementById(`${type}-ele-bonus`).value) / 100;
+                this.eleResist = parseFloat(document.getElementById(`${type}-ele-resist`).value) / 100;
+                
+                // 스킬 파싱
+                this.skills = [];
+                const skillSlots = document.getElementById(`${type}-skills`).querySelectorAll('.skill-slot');
+                skillSlots.forEach(slot => {
+                    this.skills.push({
+                        name: slot.querySelector('.s-name').value,
+                        dmgMod: parseFloat(slot.querySelector('.s-dmg').value) / 100,
+                        cdMax: parseFloat(slot.querySelector('.s-cd').value),
+                        cdCurrent: 0,
+                        staminaCost: type === 'p' ? parseFloat(slot.querySelector('.s-cost').value) : 0
+                    });
+                });
+
+                if (type === 'p') {
+                    this.stamina = parseFloat(document.getElementById('p-stamina').value);
+                    this.maxStamina = this.stamina;
+                    this.staminaRegen = 20; // 턴당 회복
+                }
+            }
+        }
+
+        function log(msg, type='') {
+            const win = document.getElementById('log-window');
+            const div = document.createElement('div');
+            div.className = `log-entry ${type}`;
+            div.innerHTML = msg;
+            win.appendChild(div);
+            win.scrollTop = win.scrollHeight;
+        }
+
+        function checkElementAdvantage(attacker, defender) {
+            // 공격자의 속성이 방어자의 약점 목록에 있는지 확인
+            // elementRules: {attacker: '불', defender: '풀,얼음'}
+            for (let rule of elementRules) {
+                if (rule.attacker === attacker.element) {
+                    let weaknesses = rule.defender.split(',').map(s => s.trim());
+                    if (weaknesses.includes(defender.element)) {
+                        return 1; // 유리함
+                    }
+                }
+                // 반대 상성 (공격자가 불리함 - 데미지 경감)
+                if (rule.attacker === defender.element) {
+                     let weaknesses = rule.defender.split(',').map(s => s.trim());
+                     if (weaknesses.includes(attacker.element)) {
+                         return -1; // 불리함
+                     }
+                }
+            }
+            return 0; // 무상성
+        }
+
+        // 데미지 계산 함수 (7. 공격/회피 성공 확률 적용)
+        function calculateDamage(attacker, defender, skill = null) {
+            // 1. 명중/회피 판정
+            let hitChance = skill ? attacker.skillHitRate : attacker.hitRate;
+            let dodgeChance = defender.dodge;
+            
+            // 단순 확률 계산: (명중 - 회피)가 아님. 독립 시행으로 처리.
+            // 명중 굴림 실패 시 -> Miss
+            // 회피 굴림 성공 시 -> Dodge
+            let rollHit = Math.random() * 100;
+            let rollDodge = Math.random() * 100;
+
+            if (rollHit > hitChance) return { dmg: 0, status: "MISS" };
+            if (rollDodge < dodgeChance) return { dmg: 0, status: "DODGED" };
+
+            // 2. 기본 데미지
+            let baseDmg = attacker.atk;
+            if (skill) baseDmg *= skill.dmgMod;
+
+            // 3. 방어력 적용 (단순 감산 공식 적용하되 최소 10% 데미지 보장)
+            let damage = Math.max(baseDmg - defender.def, baseDmg * 0.1);
+
+            // 4. 속성 상성 (6. 카운터)
+            let advantage = checkElementAdvantage(attacker, defender);
+            let eleStatus = "";
+            if (advantage === 1) {
+                damage *= (1 + attacker.eleBonus);
+                eleStatus = " (Weakness!)";
+            } else if (advantage === -1) {
+                damage *= (1 - defender.eleResist);
+                eleStatus = " (Resisted)";
+            }
+
+            // 5. 치명타 (5. 사용자 지정 확률 및 데미지)
+            let isCrit = false;
+            if (Math.random() * 100 < attacker.critRate) {
+                damage *= attacker.critDmg;
+                isCrit = true;
+            }
+
+            return { 
+                dmg: Math.floor(damage), 
+                status: "HIT", 
+                isCrit: isCrit, 
+                eleStatus: eleStatus 
+            };
+        }
+
+        function updateUI(p, b) {
+            // Player UI
+            let pHpPct = (p.hp / p.maxHp) * 100;
+            document.getElementById('disp-p-hp').style.width = `${Math.max(0, pHpPct)}%`;
+            document.getElementById('text-p-hp').innerText = `${Math.max(0, p.hp)}/${p.maxHp}`;
+            
+            let pStPct = (p.stamina / p.maxStamina) * 100;
+            document.getElementById('disp-p-st').style.width = `${Math.max(0, pStPct)}%`;
+            document.getElementById('text-p-st').innerText = `${Math.floor(p.stamina)}/${p.maxStamina}`;
+
+            // Boss UI
+            let bHpPct = (b.hp / b.maxHp) * 100;
+            document.getElementById('disp-b-hp').style.width = `${Math.max(0, bHpPct)}%`;
+            document.getElementById('text-p-hp').innerText = `${Math.max(0, b.hp)}/${b.maxHp}`; // Boss HP text uses same styling logic
+        }
+
+        async function startSimulation() {
+            if (battleActive) return;
+            
+            const player = new Fighter('p');
+            const boss = new Fighter('b');
+            
+            battleActive = true;
+            document.getElementById('log-window').innerHTML = '';
+            log("=== BATTLE START ===", "log-turn");
+
+            turnCount = 0;
+
+            // 전투 루프 (비동기 처리로 시각적 딜레이 줌)
+            while (player.hp > 0 && boss.hp > 0 && battleActive) {
+                turnCount++;
+                log(`[ Turn ${turnCount} ]`, "log-turn");
+                
+                // --- 플레이어 턴 ---
+                // 스태미나 회복
+                player.stamina = Math.min(player.maxStamina, player.stamina + player.staminaRegen);
+                
+                // 스킬 쿨다운 감소
+                player.skills.forEach(s => s.cdCurrent = Math.max(0, s.cdCurrent - 1));
+
+                // 행동 결정: 사용 가능한 가장 강한 스킬 사용 (스태미나 & 쿨다운 체크)
+                let actSkill = null;
+                // 데미지 높은 순 정렬
+                let availableSkills = player.skills
+                    .filter(s => s.cdCurrent === 0 && player.stamina >= s.staminaCost)
+                    .sort((a,b) => b.dmgMod - a.dmgMod);
+
+                if (availableSkills.length > 0) {
+                    actSkill = availableSkills[0];
+                    player.stamina -= actSkill.staminaCost;
+                    actSkill.cdCurrent = actSkill.cdMax;
+                }
+
+                // 공격 실행
+                let pResult = calculateDamage(player, boss, actSkill);
+                let atkName = actSkill ? `Skill [${actSkill.name}]` : "Normal Attack";
+
+                if (pResult.status === "HIT") {
+                    boss.hp -= pResult.dmg;
+                    let critText = pResult.isCrit ? "<span class='log-crit'>CRITICAL!</span> " : "";
+                    log(`Player used ${atkName}: ${critText}<span class='log-dmg'>${pResult.dmg} Dmg</span>${pResult.eleStatus}`);
+                } else {
+                    log(`Player used ${atkName}: <span class='log-miss'>${pResult.status}!</span>`);
+                }
+
+                if (boss.hp <= 0) break;
+                await new Promise(r => setTimeout(r, 600)); // 딜레이
+
+                // --- 보스 턴 ---
+                boss.skills.forEach(s => s.cdCurrent = Math.max(0, s.cdCurrent - 1));
+                
+                // 보스 AI: 랜덤하게 사용 가능한 스킬 또는 평타
+                let bossAction = null;
+                let bossReadySkills = boss.skills.filter(s => s.cdCurrent === 0);
+                
+                if (bossReadySkills.length > 0 && Math.random() < 0.7) { // 70% 확률로 스킬 사용
+                    bossAction = bossReadySkills[Math.floor(Math.random() * bossReadySkills.length)];
+                    bossAction.cdCurrent = bossAction.cdMax;
+                }
+
+                let bResult = calculateDamage(boss, player, bossAction);
+                let bAtkName = bossAction ? `Skill [${bossAction.name}]` : "Normal Attack";
+
+                if (bResult.status === "HIT") {
+                    player.hp -= bResult.dmg;
+                    let critText = bResult.isCrit ? "<span class='log-crit'>CRITICAL!</span> " : "";
+                    log(`Boss used ${bAtkName}: ${critText}<span class='log-dmg'>${bResult.dmg} Dmg</span>${bResult.eleStatus}`);
+                } else {
+                    log(`Boss used ${bAtkName}: <span class='log-miss'>${bResult.status}!</span>`);
+                }
+
+                updateUI(player, boss);
+                await new Promise(r => setTimeout(r, 600));
+            }
+
+            updateUI(player, boss);
+            if (player.hp <= 0) log("=== YOU DIED ===", "log-turn");
+            else log("=== VICTORY ===", "log-crit");
+            
+            battleActive = false;
+        }
+
+        function resetBattle() {
+            battleActive = false;
+            document.getElementById('log-window').innerHTML = '<div class="log-entry">전투가 초기화되었습니다.</div>';
+            document.getElementById('disp-p-hp').style.width = '100%';
+            document.getElementById('disp-b-hp').style.width = '100%';
+            document.getElementById('disp-p-st').style.width = '100%';
+        }
+
+    </script>
+</body>
+</html>
